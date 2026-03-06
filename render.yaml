@@ -1,0 +1,17 @@
+# Render Blueprint for SafeVoice
+# Deploys the retention cron job that clears expired report content
+# The main app runs on Vercel; this only runs scheduled tasks
+# Set CRON_TARGET_URL and CRON_SECRET in Render Dashboard after deploy
+
+services:
+  - type: cron
+    name: safevoice-retention
+    runtime: docker
+    dockerfilePath: ./Dockerfile.cron
+    dockerContext: .
+    schedule: "0 3 * * *"
+    envVars:
+      - key: CRON_TARGET_URL
+        sync: false
+      - key: CRON_SECRET
+        sync: false

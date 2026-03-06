@@ -1,0 +1,8 @@
+# Minimal image for Render cron: triggers retention API on Vercel
+FROM curlimages/curl:latest
+# CRON_TARGET_URL = https://yourapp.vercel.app/api/cron/retention
+# CRON_SECRET = must match Vercel env
+CMD curl -sf -X POST \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  "$CRON_TARGET_URL"

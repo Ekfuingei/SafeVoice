@@ -1,0 +1,186 @@
+// SafeVoice Cameroon - Database Schema
+// Anonymous GBV & Abuse Reporting Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Cameroon Regions
+model Resource {
+  id          String   @id @default(cuid())
+  name        String
+  nameFr      String?
+  type        ResourceType
+  description String
+  descriptionFr String?
+  phone       String?
+  whatsapp    String?
+  email       String?
+  address     String?
+  region      String   // All 10 Cameroon regions
+  city        String?
+  is24_7      Boolean  @default(false)
+  languages   String   // Comma-separated: French,English,Pidgin
+  services    String   // GBV,SexualAssault,ChildAbuse,Trafficking,Harassment
+  verifiedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  caseAssignments CaseAssignment[]
+}
+
+enum ResourceType {
+  NGO
+  LEGAL
+  MEDICAL
+  POLICE
+  GOVERNMENT
+}
+
+// Anonymous reports - no personal data
+model Report {
+  id              String    @id @default(cuid())
+  caseCode        String    @unique // SV-CM-XXXX-XX for victim to check status
+  incidentType    IncidentType
+  incidentTypes   String?   // Comma-separated if multiple
+  severity        Severity
+  urgency         Urgency
+  language        String?
+  region          String?
+  townOrVillage   String?  // Town or village (optional)
+  quarter         String?  // Quarter / neighbourhood (optional)
+  timing          Timing?  // When it happened
+  encryptedContent String   // AES encrypted report text
+  iv              String   // Initialization vector for decryption
+  aiSummary       String?  // Gemini-generated anonymised summary for NGOs
+  aiResponse      String?  // Compassionate first response to victim
+  matchedResourceIds String? // Comma-separated resource IDs
+  contactPreference ContactPreference @default(ANONYMOUS_INBOX)
+  whatsappBridgeId String?  // If opted for temp WhatsApp bridge
+  directContact   String?  // Only if victim chose Option C - encrypted
+  directContactIv String?  // IV for decryption
+  status          ReportStatus @default(NEW)
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime? // Raw content deleted after 30 days
+
+  caseAssignments CaseAssignment[]
+  messages        CaseMessage[]
+}
+
+enum IncidentType {
+  GBV_DOMESTIC_VIOLENCE
+  SEXUAL_ASSAULT_RAPE
+  CHILD_ABUSE
+  HUMAN_TRAFFICKING
+  HARASSMENT_STALKING
+  OTHER
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Timing {
+  TODAY
+  THIS_WEEK
+  PAST
+}
+
+enum Urgency {
+  PAST_INCIDENT
+  RECENT
+  ONGOING
+  IMMEDIATE_DANGER
+}
+
+enum ContactPreference {
+  ANONYMOUS_INBOX
+  WHATSAPP_BRIDGE
+  DIRECT
+  NONE
+}
+
+enum ReportStatus {
+  NEW
+  ASSIGNED
+  CONTACTED
+  IN_PROGRESS
+  RESOLVED
+  REFERRED
+}
+
+// NGO replies to anonymous inbox
+model CaseMessage {
+  id        String   @id @default(cuid())
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id])
+  fromNgoId String?
+  content   String
+  createdAt DateTime @default(now())
+}
+
+// Which NGOs are assigned to which cases
+model CaseAssignment {
+  id         String   @id @default(cuid())
+  reportId   String
+  report     Report   @relation(fields: [reportId], references: [id])
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id])
+  status     AssignmentStatus @default(PENDING)
+  assignedAt DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([reportId, resourceId])
+}
+
+enum AssignmentStatus {
+  PENDING
+  CONTACTED
+  IN_PROGRESS
+  RESOLVED
+  REFERRED
+}
+
+// Admin / Partners - invitation only
+// NGO staff, Security (police/gendarmerie), Government ministries, Researchers
+model AdminUser {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  orgId         String?   // Resource ID - links user to their organisation
+  role          AdminRole @default(NGO_STAFF)
+  deactivatedAt DateTime? // Soft deactivate - cannot log in
+  createdAt     DateTime  @default(now())
+  lastLogin     DateTime?
+
+  auditLogs AuditLog[]
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  NGO_STAFF
+  SECURITY      // Police, Gendarmerie
+  GOVERNMENT    // Ministries (MINPROFF, MINAS, etc.)
+  RESEARCHER
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id])
+  action    String
+  targetType String?
+  targetId  String?
+  metadata  String?  // JSON
+  createdAt DateTime @default(now())
+}
