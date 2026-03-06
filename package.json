@@ -20,9 +20,6 @@
     "db:studio": "prisma studio",
     "generate-secrets": "node scripts/generate-secrets.js"
   },
-  "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
-  },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
     "@prisma/client": "^6.0.0",
